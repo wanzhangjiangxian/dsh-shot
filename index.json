@@ -51,12 +51,12 @@
       },
       "versions": [
         {
-          "version": "1.5.0",
-          "publishTimestamp": 1796985379,
+          "version": "1.5.1",
+          "publishTimestamp": 1796987162,
           "source": {
             "type": "git",
             "url": "https://github.com/wanzhangjiangxian/dsh-shot.git",
-            "commit": "617b715c06cfb994be5dfc2ae8eee00b0e823ec3"
+            "commit": "7aa005762bcb9c473349c278acff069fa52c4463"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.1"
