@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "title": {
+    "zh": "智开插件市场",
+    "en": "Zhikai Plugin Market"
+  },
+  "description": {
+    "zh": "智开体系自用的 DSH 插件清单：装一次，之后在「插件市场 → 发现」里点安装。",
+    "en": "Plugins maintained for the Zhikai setup. Add this index once, then install from Discover."
+  },
+  "metadata": {
+    "categories": {
+      "productivity": {
+        "title": {
+          "zh": "效率",
+          "en": "Productivity"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-shot",
+      "title": {
+        "zh": "截图工作台",
+        "en": "Screenshot Studio"
+      },
+      "description": {
+        "zh": "区域/窗口/全屏截图，进编辑台加矩形、箭头、直线、画笔、文字、马赛克、裁剪，一键复制贴回对话，或固定在屏幕上做参考。",
+        "en": "Region, window and full-screen capture with an annotation workbench (rect, arrow, line, pen, text, mosaic, crop), clipboard handoff and an always-on-top pin."
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzQjgyRjYiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjOEI1Q0Y2Ii8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNCIgZmlsbD0idXJsKCNnKSIvPgogIDxwYXRoIGQ9Ik0yMCAyNGgtM2EzIDMgMCAwIDAtMyAzdjNNNDQgMjRoM2EzIDMgMCAwIDEgMyAzdjNNMjAgNDBoLTNhMyAzIDAgMCAxLTMtM3YtM000NCA0MGgzYTMgMyAwIDAgMCAzLTN2LTMiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjguNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMiLz4KICA8Y2lyY2xlIGN4PSIzMiIgY3k9IjMyIiByPSIzLjIiIGZpbGw9IiNmZmYiLz4KICA8cGF0aCBkPSJNNDcgMThsMy0zIDMgMy0zIDN6IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIuOSIvPgo8L3N2Zz4=",
+      "author": "江贤",
+      "homepage": "https://github.com/wanzhangjiangxian/dsh-shot#readme",
+      "repository": {
+        "url": "https://github.com/wanzhangjiangxian/dsh-shot"
+      },
+      "metadata": {
+        "category": "productivity",
+        "keywords": [
+          "screenshot",
+          "capture",
+          "annotate",
+          "macos",
+          "clipboard"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "1.4.0",
+          "publishTimestamp": 1796983429,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/wanzhangjiangxian/dsh-shot.git",
+            "commit": "ccc5df5238980d98612e737e81ade6e0035aba5b"
+          },
+          "engines": {
+            "dsh": ">=0.2.2-rc.1"
+          }
+        }
+      ]
+    }
+  ]
+}
