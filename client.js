@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#34c759', '#0a84ff', '#ffffff', '#111111']
     const WIDTHS = [2, 4, 7]
     /** Shown in the editor so a stale bundle is obvious at a glance. */
-    const CLIENT_VERSION = '1.5.0'
+    const CLIENT_VERSION = '1.5.1'
     /** macOS and Windows disagree on both the modifiers and their glyphs. */
     const IS_MAC = /Mac/i.test(String(navigator.platform || navigator.userAgent))
     const DEFAULT_HOTKEY = IS_MAC ? 'Control+Option+S' : 'Control+Alt+S'
@@ -36,6 +36,7 @@ window.__ModuleLoader__.load({
         escClose: '按 Esc 关闭',
         hotkeyOn: '全局快捷键',
         hotkeyOff: '全局快捷键未生效（在本窗口内按同一组合仍可截图，或用相机按钮）',
+        autoEdit: '截完立刻打开编辑台（关着则只复制到剪贴板，不抢焦点）',
         history: '历史记录',
         tabCapture: '截图',
         tabHistory: '历史',
@@ -88,6 +89,7 @@ window.__ModuleLoader__.load({
         escClose: 'Press Esc to close',
         hotkeyOn: 'Global hotkey',
         hotkeyOff: 'Global hotkey unavailable (the same keys still work inside this window, or use the camera button)',
+        autoEdit: 'Open the editor right after a hotkey shot (off: just copy to the clipboard)',
         history: 'History',
         tabCapture: 'Capture',
         tabHistory: 'History',
@@ -149,6 +151,8 @@ window.__ModuleLoader__.load({
 .dshot-mode strong{font-size:14px;font-weight:650}
 .dshot-mode small{color:#8d94a3;font-size:12px}
 .dshot-tip{margin:14px 0 4px;color:#8d94a3;font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+.dshot-autoedit{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:11.5px;color:#8b93a1;cursor:pointer;user-select:none;line-height:1.4}
+.dshot-autoedit input{accent-color:#3b82f6;width:14px;height:14px;cursor:pointer;flex:none}
 .dshot-tip code{background:rgba(255,255,255,.07);border-radius:5px;padding:1px 5px;color:#c9ceda;font-size:11.5px}
 .dshot-tip kbd{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.12);border-radius:5px;padding:1px 6px;color:#e9ecf2;font:inherit;font-size:11.5px}
 .dshot-histlist{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto;padding-right:4px}
@@ -198,6 +202,20 @@ window.__ModuleLoader__.load({
 `
 
     let t = (key) => key
+
+    /**
+     * Hotkey shots stay out of the way by default: the image lands on the
+     * clipboard and the harness does not steal focus. People who want the
+     * editor every time flip this switch in the panel.
+     */
+    const AUTO_EDIT_KEY = 'dshot.autoEdit'
+    function autoEditOn() {
+      try {
+        return localStorage.getItem(AUTO_EDIT_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
 
     /**
      * Copy in the locale file is written for macOS, where ⌘ is the modifier
@@ -422,7 +440,10 @@ window.__ModuleLoader__.load({
             try {
               const { payload } = await request('pending')
               const capture = payload?.value?.capture
-              if (capture) openWith(capture)
+              if (capture && autoEditOn()) {
+                await request('activate', { method: 'POST' }).catch(() => null)
+                openWith(capture)
+              }
             } catch {
               // The host may be restarting; the next tick tries again.
             }
@@ -596,6 +617,20 @@ window.__ModuleLoader__.load({
           tip.append(saveHint)
           tip.append(el('span', 'dshot-hotkey-hint', hotkeyLine()))
           panel.append(tip)
+
+          const autoRow = el('label', 'dshot-autoedit')
+          const autoBox = document.createElement('input')
+          autoBox.type = 'checkbox'
+          autoBox.checked = autoEditOn()
+          autoBox.onchange = () => {
+            try {
+              localStorage.setItem(AUTO_EDIT_KEY, autoBox.checked ? '1' : '0')
+            } catch {
+              // Private mode: the preference simply does not stick.
+            }
+          }
+          autoRow.append(autoBox, el('span', undefined, t('autoEdit')))
+          panel.append(autoRow)
 
           const recent = el('div', 'dshot-histories')
           const recentHead = el('h3', undefined, t('history'))

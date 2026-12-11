@@ -34,7 +34,7 @@ export const inject = ['webServer', 'connection', 'tools']
 
 const ROUTE = '/dsh-shot/api'
 /** Bumped by hand; the panel shows it so a stale client bundle is obvious. */
-const PLUGIN_VERSION = '1.5.0'
+const PLUGIN_VERSION = '1.5.1'
 const SCREENCAPTURE = '/usr/sbin/screencapture'
 const OSASCRIPT = '/usr/bin/osascript'
 const OPEN = '/usr/bin/open'
@@ -252,6 +252,17 @@ async function readHelperLog(lines = 6) {
   }
 }
 
+/**
+ * Tell the user the shot is on the clipboard without bringing any window
+ * forward. Notification Centre is the one surface that works while the user
+ * stays in whatever app they were in.
+ */
+async function notifyCopied() {
+  if (IS_WINDOWS) return
+  const script = 'display notification "已复制到剪贴板，按 ⌘V 粘贴" with title "截图已保存"'
+  await run(OSASCRIPT, ['-e', script]).catch(() => null)
+}
+
 /** When the companion last reported a hotkey press, in epoch ms (0 = never). */
 async function lastHotkeyAt() {
   try {
@@ -269,6 +280,15 @@ async function fireHotkeyCapture() {
   try {
     const result = await capture({ mode: 'region', delay: 0 })
     if (result.cancelled) return
+    // Grabbing a piece of *another* app is the common case: paste it into a
+    // chat, a doc, a ticket. So the image goes to the clipboard and the save
+    // directory right away, and the harness stops stealing focus. The editor
+    // stays available behind an opt-in toggle in the panel.
+    if (result.buffer) {
+      await copyToClipboard(result.buffer).catch(() => {})
+      await writeFile(join(await saveDir(), result.name), result.buffer).catch(() => {})
+      await notifyCopied()
+    }
     pendingCapture = {
       name: result.name,
       path: result.path,
@@ -733,6 +753,14 @@ async function handle(ctx, guard, req, res) {
           helperLog: await readHelperLog(),
         },
       })
+      return
+    }
+
+    if (action === 'activate' && req.method === 'POST') {
+      // Only used when the user opted into "open the editor after a hotkey
+      // shot"; the default path never pulls the harness forward.
+      const activated = await activateApp()
+      json(res, 200, { ok: true, value: { activated } })
       return
     }
 

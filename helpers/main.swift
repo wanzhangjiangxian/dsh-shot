@@ -134,25 +134,6 @@ func onHotkeyPressed() {
     awaitingCapture = now
 }
 
-/// Bring the harness to the front. AppKit activation needs no permission —
-/// unlike `osascript`, which asks for Automation access and fails silently.
-func activateHarness() {
-    let apps = NSWorkspace.shared.runningApplications.filter { app in
-        if app.isTerminated { return false }
-        if app.bundleIdentifier?.lowercased().contains("deepseek") == true { return true }
-        return app.localizedName == "DeepSeek Harness"
-    }
-    for app in apps {
-        if #available(macOS 14.0, *) {
-            app.activate()
-        } else {
-            app.activate(options: [.activateIgnoringOtherApps])
-        }
-        log("activated \(app.localizedName ?? "?") pid=\(app.processIdentifier)")
-    }
-    if apps.isEmpty { log("activate: harness not found among running apps") }
-}
-
 private func installCarbonHandler() -> Bool {
     var eventType = EventTypeSpec(
         eventClass: OSType(kEventClassKeyboard),
@@ -410,9 +391,11 @@ func pollCommands() {
     Pinner.shared.prune()
 }
 
-/// Bring the harness forward once the interactive selection is over. A hotkey
-/// press with no completion within 8s (cancelled shot, plugin restarted) still
-/// activates, so the user is never left wondering whether the key worked.
+/// Clear the "capture in flight" flag once the interactive selection is over.
+/// The harness deliberately does NOT come forward: the point of the hotkey is
+/// to shoot *another* app, and stealing focus mid-task is what makes a
+/// screenshot tool annoying. The host already put the image on the clipboard
+/// and fired a notification, so the user can just keep typing where they were.
 func pollCaptureDone() {
     guard awaitingCapture > 0 else { return }
     if let attrs = try? FileManager.default.attributesOfItem(atPath: donePath),
@@ -421,15 +404,13 @@ func pollCaptureDone() {
         if stamp != lastDoneStamp {
             lastDoneStamp = stamp
             awaitingCapture = 0
-            log("capture done, activating")
-            activateHarness()
+            log("capture done")
             return
         }
     }
     if Date().timeIntervalSince1970 - awaitingCapture > 8 {
         awaitingCapture = 0
-        log("capture done timed out, activating anyway")
-        activateHarness()
+        log("capture done timed out")
     }
 }
 
