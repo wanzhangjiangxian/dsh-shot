@@ -1,10 +1,11 @@
 /**
  * dsh-shot — host half.
  *
- * Owns the macOS screen capture plumbing, the global hotkey, the pin-to-screen
- * windows and the local HTTP surface the client half talks to. Everything here
- * is plain Node plus, when the harness runs inside Electron, the Electron main
- * process API. No build step, no runtime dependency outside those.
+ * Owns the capture plumbing, the global hotkey, the pin-to-screen windows and
+ * the local HTTP surface the client half talks to. Everything here is plain
+ * Node plus whatever the OS already ships: `screencapture`/`osascript` and a
+ * small Swift companion on macOS, PowerShell on Windows. No build step and no
+ * runtime dependency for either platform.
  *
  * Routes (all under `/dsh-shot/api`, guarded by the harness connection fence):
  *   GET  status             capability report: electron / hotkey / save dir
@@ -33,7 +34,7 @@ export const inject = ['webServer', 'connection', 'tools']
 
 const ROUTE = '/dsh-shot/api'
 /** Bumped by hand; the panel shows it so a stale client bundle is obvious. */
-const PLUGIN_VERSION = '1.4.0'
+const PLUGIN_VERSION = '1.5.0'
 const SCREENCAPTURE = '/usr/sbin/screencapture'
 const OSASCRIPT = '/usr/bin/osascript'
 const OPEN = '/usr/bin/open'
@@ -41,7 +42,16 @@ const MAX_BODY = 64 * 1024 * 1024
 const HISTORY_LIMIT = 300
 const HISTORY_PAGE = 60
 const CAPTURE_MODES = new Set(['region', 'window', 'screen'])
-const DEFAULT_HOTKEY = process.env.DSH_SHOT_HOTKEY || 'Control+Option+S'
+const IS_WINDOWS = process.platform === 'win32'
+/** Windows needs a different hotkey: macOS modifiers do not exist there. */
+const DEFAULT_HOTKEY = process.env.DSH_SHOT_HOTKEY || (IS_WINDOWS ? 'Control+Alt+S' : 'Control+Option+S')
+
+/** Loaded lazily so macOS never imports the Windows backend. */
+let windowsModule
+async function winmod() {
+  if (!windowsModule) windowsModule = await import('./platform-windows.mjs')
+  return windowsModule
+}
 /** A hotkey capture nobody picked up within a minute is stale. */
 const PENDING_TTL = 60_000
 
@@ -50,6 +60,7 @@ let saveDirPromise
 async function saveDir() {
   if (saveDirPromise) return saveDirPromise
   saveDirPromise = (async () => {
+    if (IS_WINDOWS) return (await winmod()).saveDir()
     const preferred = join(homedir(), 'Pictures', 'DSH 截图')
     try {
       await mkdir(preferred, { recursive: true })
@@ -77,6 +88,7 @@ const HELPER = join(dirname(fileURLToPath(import.meta.url)), 'helpers', 'bin', '
 let supportDirPromise
 /** Shared scratch directory for the helper's trigger/command files. */
 async function supportDir() {
+  if (IS_WINDOWS) return (await winmod()).supportDir()
   if (supportDirPromise) return supportDirPromise
   supportDirPromise = (async () => {
     const dir = join(homedir(), 'Library', 'Application Support', 'dsh-shot')
@@ -116,6 +128,15 @@ async function liveHelperPid() {
  * outlives plugin reloads, and its own pid guard makes a duplicate spawn a no-op.
  */
 async function ensureHelper() {
+  if (IS_WINDOWS) {
+    const dir = await supportDir()
+    const started = await (await winmod()).startCompanion(dir, hotkey.accelerator)
+    helper.available = true
+    helper.running = started.running
+    helper.pid = started.pid
+    helper.reason = ''
+    return started.running
+  }
   helper.available = await fileExists(HELPER)
   if (!helper.available) {
     helper.reason = 'helper-missing'
@@ -151,6 +172,12 @@ async function ensureHelper() {
 }
 
 async function stopHelper() {
+  if (IS_WINDOWS) {
+    await (await winmod()).stopCompanion(await supportDir())
+    helper.running = false
+    helper.pid = 0
+    return
+  }
   const pid = await liveHelperPid()
   if (pid) {
     try {
@@ -186,6 +213,9 @@ function takePending() {
 
 /** Bring the harness to the front so the client can show the fresh capture. */
 async function activateApp() {
+  // Windows brings the harness forward on its own when the panel opens; there
+  // is no scriptable "activate" and no need for one.
+  if (IS_WINDOWS) return true
   const scripts = [
     'tell application "DeepSeek Harness" to activate',
     'tell application id "ai.deepseek.harness" to activate',
@@ -393,6 +423,10 @@ function capture(options, signal) {
 
 async function captureNow({ mode, delay = 0, display }, signal) {
   if (!CAPTURE_MODES.has(mode)) throw badRequest(`unknown capture mode "${String(mode)}"`)
+  if (IS_WINDOWS) {
+    const mod = await winmod()
+    return mod.capture({ mode, delay, display }, { saveDir: await mod.saveDir(), name: captureFileName() })
+  }
   const dir = await saveDir()
   const file = join(dir, captureFileName())
   const args = []
@@ -508,6 +542,14 @@ async function resolveSaved(raw) {
  */
 async function copyToClipboard(buffer, signal) {
   const file = join(tmpdir(), `dsh-shot-clipboard-${process.pid}-${Date.now()}.png`)
+  if (IS_WINDOWS) {
+    try {
+      await (await winmod()).copyToClipboard(buffer, file)
+    } finally {
+      await unlink(file).catch(() => {})
+    }
+    return
+  }
   await writeFile(file, buffer)
   try {
     const escaped = file.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
@@ -560,6 +602,21 @@ let pinSeq = 0
  * companion owns the window itself; we only hand it a PNG path.
  */
 async function pinToScreen(buffer, name) {
+  if (IS_WINDOWS) {
+    if (!(await ensureHelper())) {
+      const error = new Error('贴图需要本机助手程序，请重新安装 dsh-shot 插件')
+      error.statusCode = 501
+      error.code = 'unsupported'
+      throw error
+    }
+    const mod = await winmod()
+    const dir = await supportDir()
+    const imageFile = join(dir, `pin-${Date.now()}.png`)
+    await writeFile(imageFile, buffer)
+    await mod.pin(dir, imageFile, name)
+    const size = pngSize(buffer)
+    return { pinned: true, path: imageFile, width: size.width || 0, height: size.height || 0 }
+  }
   if (!(await ensureHelper())) {
     const error = new Error('贴图需要本机助手程序，请重新安装 dsh-shot 插件')
     error.statusCode = 501
@@ -585,6 +642,11 @@ async function pinToScreen(buffer, name) {
 
 /** Close every pin window the companion may have open. */
 async function closePins() {
+  if (IS_WINDOWS) {
+    if (!helper.running) return
+    await (await winmod()).closePins(await supportDir())
+    return
+  }
   if (!helper.running) return
   const dir = await supportDir()
   const command = join(dir, 'pin.json')

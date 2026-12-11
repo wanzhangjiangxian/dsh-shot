@@ -77,6 +77,24 @@ swiftc -O -module-cache-path ./.build/modulecache -o bin/dsh-shot-helper main.sw
 
 更完整的用法见 [docs/DETAIL.md](docs/DETAIL.md)。
 
+## 1.5.0：Windows 版（2026-12-11）
+
+同一份插件，macOS 和 Windows 都能装。界面、编辑台、历史、复制、保存、贴图是同一套代码，只有「怎么拿到屏幕像素」和「怎么注册全局热键」这两件事按系统分叉。
+
+| 能力 | macOS | Windows |
+| --- | --- | --- |
+| 截屏 | `screencapture`（系统自带） | 全屏：PowerShell + .NET 当前屏幕；区域/窗口：唤起系统截图条（`Win+Shift+S` 那条） |
+| 全局热键 | Swift 小助手 + Carbon | PowerShell 常驻窗口 + `RegisterHotKey` |
+| 贴图钉屏 | AppKit 窗口 | WinForms 无边框置顶窗口 |
+| 复制到剪贴板 | `osascript` | .NET `Clipboard.SetImage` |
+| 保存目录 | `~/Pictures/DSH 截图` | `图片\DSH 截图` |
+
+**Windows 上区域截图会唤起系统截图条**：拖选完成后图片进剪贴板，插件读走它。如果按 Esc 取消，插件会安静放弃（不会报错）。这一步比 macOS 多一次「点一下保存」，是系统带的功能，不是插件绕路。
+
+**Windows 首次使用**：PowerShell 脚本可能被 SmartScreen 或杀软提示一次，允许即可；脚本是纯文本，可在 `helpers/windows/` 里逐行读。全局热键默认 `Ctrl+Alt+S`，可在 `index.js` 的 `DEFAULT_HOTKEY` 改。
+
+**没在真机验证过的部分**（我手上只有 Mac）：Windows 的截图条剪贴板读取、热键注册、贴图窗口位置、`taskkill` 停助手。装完如果不通，把 `%LOCALAPPDATA%\dsh-shot\helper.log` 的内容发我，日志里每一步都有。
+
 ## 1.4.0 改了什么（2026-12-11，修正版）
 
 上一版（1.3.0）把「画线丢笔」归因于指针事件被吞，实际上猜错了。1.4.0 是用自检入口跑出来的真根因：

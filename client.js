@@ -15,8 +15,10 @@ window.__ModuleLoader__.load({
     const COLORS = ['#ff3b30', '#ff9f0a', '#ffd60a', '#34c759', '#0a84ff', '#ffffff', '#111111']
     const WIDTHS = [2, 4, 7]
     /** Shown in the editor so a stale bundle is obvious at a glance. */
-    const CLIENT_VERSION = '1.4.0'
-    const DEFAULT_HOTKEY = 'Control+Option+S'
+    const CLIENT_VERSION = '1.5.0'
+    /** macOS and Windows disagree on both the modifiers and their glyphs. */
+    const IS_MAC = /Mac/i.test(String(navigator.platform || navigator.userAgent))
+    const DEFAULT_HOTKEY = IS_MAC ? 'Control+Option+S' : 'Control+Alt+S'
     const ICON_CAMERA = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.2a2 2 0 0 0 1.7-.95l.6-1A1.5 1.5 0 0 1 10.3 3h3.4a1.5 1.5 0 0 1 1.3.75l.6 1A2 2 0 0 0 17.3 6h1.2A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/><circle cx="12" cy="12.2" r="3.4"/></svg>'
 
     const DICT = {
@@ -197,6 +199,15 @@ window.__ModuleLoader__.load({
 
     let t = (key) => key
 
+    /**
+     * Copy in the locale file is written for macOS, where ⌘ is the modifier
+     * everyone knows. On Windows the same string has to say Ctrl instead, so
+     * every ⌘ is rewritten once on the way out rather than duplicated per key.
+     */
+    function forPlatform(text) {
+      return IS_MAC ? text : String(text).replace(/⌘\s?/g, 'Ctrl+')
+    }
+
     function installStyles() {
       if (document.getElementById('dsh-shot-style')) return
       const style = document.createElement('style')
@@ -336,13 +347,14 @@ window.__ModuleLoader__.load({
       const status = shared.status
       // Before the host answers, show the configured default instead of the
       // "unavailable" wording — otherwise the panel flickers an error on open.
-      if (status === null || status === undefined) {
-        return `${t('hotkeyOn')} ${prettyAccelerator(DEFAULT_HOTKEY)}（${keyboardNames(DEFAULT_HOTKEY)}）`
-      }
-      if (status.hotkeyRegistered) {
-        const accelerator = status.hotkey || DEFAULT_HOTKEY
-        return `${t('hotkeyOn')} ${prettyAccelerator(accelerator)}（${keyboardNames(accelerator)}）`
-      }
+      // macOS shows the glyphs plus the Windows-style spelling; Windows has no
+      // use for the glyphs, so it gets the plain Ctrl/Alt spelling only.
+      const report = (accelerator) =>
+        IS_MAC
+          ? `${t('hotkeyOn')} ${prettyAccelerator(accelerator)}（${keyboardNames(accelerator)}）`
+          : `${t('hotkeyOn')} ${keyboardNames(accelerator)}`
+      if (status === null || status === undefined) return report(DEFAULT_HOTKEY)
+      if (status.hotkeyRegistered) return report(status.hotkey || DEFAULT_HOTKEY)
       return t('hotkeyOff')
     }
 
@@ -578,7 +590,9 @@ window.__ModuleLoader__.load({
           const tip = el('div', 'dshot-tip')
           const saveHint = el('span')
           saveHint.append(document.createTextNode(`${t('autoSave')} `))
-          saveHint.append(el('code', undefined, '~/Pictures/DSH 截图'))
+          saveHint.append(
+            el('code', undefined, shared.status?.dir || (IS_MAC ? '~/Pictures/DSH 截图' : 'Pictures\\DSH 截图')),
+          )
           tip.append(saveHint)
           tip.append(el('span', 'dshot-hotkey-hint', hotkeyLine()))
           panel.append(tip)
@@ -1524,7 +1538,8 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, DICT))
-        t = ctx.locale.bind(NS)
+        const bound = ctx.locale.bind(NS)
+        t = (key) => forPlatform(bound(key))
         ctx.effect(() => {
           installStyles()
           return () => {
