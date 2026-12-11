@@ -12,6 +12,19 @@ dsh plugin --profile desktop add /Users/toniqi/Documents/deepseek-harness/defaul
 
 > 桌面版（Electron）的 profile 由 App 独占管理，`dsh plugin` 可能会拒绝写入——那就用 App 的「设置 → 插件」开关，或让 DSH 里的 agent 直接调用插件管理工具启停。
 
+## 安装（发同事就发这一节）
+
+1. DSH 左侧「插件」→ 顶部「发现」→「+ 添加索引源」，粘贴：
+   `https://raw.githubusercontent.com/wanzhangjiangxian/dsh-shot/main/index.json`
+2. 列表里出现「截图工作台」→ 点「安装」，装完在「已安装」里确认开关是开的。
+3. 第一次截图会弹两个系统授权：**屏幕录制**、**辅助功能**。都允许（系统设置里要勾上 DeepSeek Harness）。
+4. 按 `⌃⌥S`（Windows 键盘 `Ctrl+Alt+S`）试一下，或者点输入框左下角的相机按钮。
+
+> GitHub 偶尔拉不下来时，换镜像地址：
+> `https://cdn.jsdelivr.net/gh/wanzhangjiangxian/dsh-shot@main/index.json`
+
+> **Intel Mac 也能装**，但全局快捷键和「贴图」不可用——原生小助手目前只有 Apple 芯片（arm64）产物。截图、编辑、复制照常。想补全就在那台机器上跑一次 `bash helpers/build.sh`（需要 Xcode 命令行工具），它会在本机编译出对应架构的二进制。
+
 ## 使用
 
 - **全局快捷键 `⌃⌥S`**（Control+Option+S；Windows 键盘按 `Ctrl+Alt+S`）：在任何 App 里按，截完自动把 DSH 拉到前台并直接进编辑台。

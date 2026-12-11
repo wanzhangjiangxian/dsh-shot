@@ -134,6 +134,15 @@ async function ensureHelper() {
     detached: true,
     stdio: 'ignore',
   })
+  // A binary built for another CPU architecture fails here (ENOEXEC) instead
+  // of starting. Without a listener that error event would reach the process
+  // and take the host down, so a missing companion has to be a soft failure.
+  child.on('error', () => {
+    helper.running = false
+    helper.pid = 0
+    helper.available = false
+    helper.reason = 'helper-unusable'
+  })
   child.unref()
   helper.running = true
   helper.pid = child.pid ?? 0
@@ -277,6 +286,11 @@ async function startHotkey() {
       if (state) {
         hotkey.registered = state.hotkeyRegistered === true
         if (!hotkey.registered) hotkey.reason = 'taken'
+      } else {
+        // The companion never wrote its report: wrong architecture, or it died
+        // on start. Capture still works, only the global hotkey is missing.
+        hotkey.registered = false
+        hotkey.reason = 'helper-unusable'
       }
     } else {
       hotkey.reason = helper.reason || 'helper-missing'
